@@ -48,8 +48,7 @@ static bool find_speak_slot(const uint8_t *wrapper,
   static const uint8_t prefix[] = {
     0x48, 0x8d, 0x05,             /* lea disp32(%rip), %rax */
     0x00, 0x00, 0x00, 0x00,
-    0x48, 0x8b, 0x00,             /* mov (%rax), %rax */
-    0x48, 0x8b, 0x80              /* mov disp32(%rax), %rax */
+    0x48, 0x8b, 0x00              /* mov (%rax), %rax */
   };
   size_t i;
 
@@ -57,9 +56,19 @@ static bool find_speak_slot(const uint8_t *wrapper,
     return false;
   }
 
-  for(i = 0; i + 17 <= XPLM_WRAPPER_SCAN_SIZE; ++i){
+  for(i = 0; i + 16 <= XPLM_WRAPPER_SCAN_SIZE; ++i){
     if(memcmp(wrapper + i, prefix, 3) != 0 ||
-       memcmp(wrapper + i + 7, prefix + 7, 6) != 0){
+       memcmp(wrapper + i + 7, prefix + 7, 3) != 0){
+      continue;
+    }
+
+    size_t offset_position;
+    if(i + 17 <= XPLM_WRAPPER_SCAN_SIZE &&
+       memcmp(wrapper + i + 10, "\x48\x8b\x80", 3) == 0){
+      offset_position = 13; /* mov disp32(%rax), %rax */
+    }else if(wrapper[i + 10] == 0xff && wrapper[i + 11] == 0xa0){
+      offset_position = 12; /* jmp *disp32(%rax), XPLM 4.4 */
+    }else{
       continue;
     }
 
@@ -67,7 +76,7 @@ static bool find_speak_slot(const uint8_t *wrapper,
     int32_t slot_offset;
     memcpy(&global_displacement, wrapper + i + 3,
            sizeof(global_displacement));
-    memcpy(&slot_offset, wrapper + i + 13, sizeof(slot_offset));
+    memcpy(&slot_offset, wrapper + i + offset_position, sizeof(slot_offset));
 
     if(slot_offset < 0 || slot_offset > XPLM_HOOK_TABLE_MAX_OFFSET){
       continue;

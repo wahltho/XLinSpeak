@@ -36,19 +36,21 @@ static void original_speak(const char *text)
 }
 
 static xplm_speak_callback *build_wrapper(struct wrapper_fixture *fixture,
-                                          int32_t slot_offset)
+                                          int32_t slot_offset, int tail_jump)
 {
   static const uint8_t first_bytes[] = {
     0x55, 0x48, 0x89, 0xe5, 0x48, 0x83, 0xec, 0x10,
     0x48, 0x89, 0x7d, 0xf8
   };
-  const size_t pattern = sizeof(first_bytes);
+  const size_t pattern = tail_jump ? 0 : sizeof(first_bytes);
   int64_t displacement;
   int32_t displacement32;
 
   memset(fixture, 0, sizeof(*fixture));
   memset(fixture->wrapper, 0x90, sizeof(fixture->wrapper));
-  memcpy(fixture->wrapper, first_bytes, sizeof(first_bytes));
+  if(!tail_jump){
+    memcpy(fixture->wrapper, first_bytes, sizeof(first_bytes));
+  }
   fixture->hooks = fixture->table;
 
   fixture->wrapper[pattern] = 0x48;
@@ -68,19 +70,26 @@ static xplm_speak_callback *build_wrapper(struct wrapper_fixture *fixture,
   fixture->wrapper[pattern + 7] = 0x48;
   fixture->wrapper[pattern + 8] = 0x8b;
   fixture->wrapper[pattern + 9] = 0x00;
-  fixture->wrapper[pattern + 10] = 0x48;
-  fixture->wrapper[pattern + 11] = 0x8b;
-  fixture->wrapper[pattern + 12] = 0x80;
-  memcpy(fixture->wrapper + pattern + 13, &slot_offset,
-         sizeof(slot_offset));
+  if(tail_jump){
+    fixture->wrapper[pattern + 10] = 0xff;
+    fixture->wrapper[pattern + 11] = 0xa0;
+    memcpy(fixture->wrapper + pattern + 12, &slot_offset,
+           sizeof(slot_offset));
+  }else{
+    fixture->wrapper[pattern + 10] = 0x48;
+    fixture->wrapper[pattern + 11] = 0x8b;
+    fixture->wrapper[pattern + 12] = 0x80;
+    memcpy(fixture->wrapper + pattern + 13, &slot_offset,
+           sizeof(slot_offset));
+  }
 
   return (xplm_speak_callback *)(fixture->table + slot_offset);
 }
 
-static void expect_supported_wrapper(int32_t slot_offset)
+static void expect_supported_wrapper(int32_t slot_offset, int tail_jump)
 {
   struct wrapper_fixture fixture;
-  xplm_speak_callback *slot = build_wrapper(&fixture, slot_offset);
+  xplm_speak_callback *slot = build_wrapper(&fixture, slot_offset, tail_jump);
   if(slot == NULL){
     return;
   }
@@ -114,8 +123,9 @@ int main(void)
 {
   uint8_t unsupported[64] = {0};
 
-  expect_supported_wrapper(0x1c8); /* XPLM 4.2 */
-  expect_supported_wrapper(0x410); /* XPLM 4.3 */
+  expect_supported_wrapper(0x1c8, 0); /* XPLM 4.2 */
+  expect_supported_wrapper(0x410, 0); /* XPLM 4.3 */
+  expect_supported_wrapper(0x488, 1); /* XPLM 4.4 / X-Plane 12.4.5b1 */
 
   if(xplm_speak_hook_install(unsupported)){
     fprintf(stderr, "unsupported wrapper was accepted\n");
