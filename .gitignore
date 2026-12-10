@@ -24,6 +24,8 @@ Desktop.ini
 *.addr
 *.dSYM/
 /src/len64-test
+__pycache__/
+*.py[cod]
 
 # Build/output dirs
 build-*/

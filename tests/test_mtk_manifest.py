@@ -68,6 +68,14 @@ class ManifestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 create_manifest(self.archive, version)
 
+    def test_prerelease_uses_beta_channel(self):
+        self.archive = Path(self.temp.name) / 'XLinSpeak-linux.1.3.2-beta.1.zip'
+        self.write()
+        manifest = create_manifest(self.archive, '1.3.2-beta.1')
+        self.assertEqual(manifest['packageVersion'], '1.3.2-beta.1')
+        self.assertEqual(manifest['releaseTag'], 'r1.3.2-beta.1')
+        self.assertEqual(manifest['channel'], 'beta')
+
     def test_rejects_missing_plugin(self):
         with zipfile.ZipFile(self.archive, 'w') as package:
             package.writestr('XLinSpeak/README.md', 'README only')

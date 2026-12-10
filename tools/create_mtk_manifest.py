@@ -10,8 +10,8 @@ import zipfile
 
 
 def create_manifest(archive: Path, version: str) -> dict:
-    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("Expected a stable three-part version, e.g. 1.3.1")
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?", version):
+        raise ValueError("Expected a three-part version, optionally with a prerelease suffix")
     if archive.name != f"XLinSpeak-linux.{version}.zip":
         raise ValueError("Archive filename must match the declared version")
     files = []
@@ -41,7 +41,7 @@ def create_manifest(archive: Path, version: str) -> dict:
         "packageId": "wahltho.xlinspeak",
         "packageVersion": version,
         "releaseTag": f"r{version}",
-        "channel": "stable",
+        "channel": "beta" if "-" in version else "stable",
         "repository": "https://github.com/wahltho/XLinSpeak",
         "installScope": "xPlaneInstallation",
         "layout": "directory",

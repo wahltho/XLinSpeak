@@ -8,8 +8,10 @@ VERSION="$(python3 - "$ROOT_DIR/src/version.h" <<'PY'
 import re, sys
 from pathlib import Path
 source = Path(sys.argv[1]).read_text()
-print('.'.join(re.search(r'#define XLINSPEAK_VERSION_' + part + r'\s+(\d+)', source).group(1)
-               for part in ['MAJOR', 'MINOR', 'PATCH']))
+base = '.'.join(re.search(r'#define XLINSPEAK_VERSION_' + part + r'\s+(\d+)', source).group(1)
+                    for part in ['MAJOR', 'MINOR', 'PATCH'])
+suffix = re.search(r'#define XLINSPEAK_VERSION_SUFFIX\s+"([^"]*)"', source)
+print(base + (suffix.group(1) if suffix else ''))
 PY
 )"
 mkdir -p "$DIST_DIR"

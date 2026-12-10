@@ -4,12 +4,14 @@
 #define LIN 1
 
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 #include <XPLMDefs.h>
 #include <XPLMDataAccess.h>
 #include <XPLMUtilities.h>
 #include "hook.h"
 #include "sec.h"
+#include "xplm_hook.h"
 #include "version.h"
 
 struct function_ptrs ptrs[] = {
@@ -30,14 +32,18 @@ PLUGIN_API int XPluginStart(
   strcpy(outDesc, XLINSPEAK_PLUGIN_DESCRIPTION);
 
   xcDebug("XLinSpeak version %s going to init tables...\n", XLINSPEAK_VERSION);
-  if(!locate_tables()){
-    xcDebug("Couldn't init tables!\n");
-    return 1;
-  }
-  xcDebug("XLinSpeak going to search for functions...\n");
-  if(!find_functions(ptrs, sizeof(ptrs) / sizeof(ptrs[0]))){
-    xcDebug("XLinSpeak Search for functions unsuccessful!\n");
-    return 1;
+  bool use_xplm_hook = false;
+  if(locate_tables()){
+    xcDebug("XLinSpeak going to search for functions...\n");
+    if(!find_functions(ptrs, sizeof(ptrs) / sizeof(ptrs[0]))){
+      xcDebug("XLinSpeak: Internal speech symbols unavailable.\n");
+      use_xplm_hook = true;
+    }else{
+      xcDebug("XLinSpeak: Using internal X-Plane speech hook.\n");
+    }
+  }else{
+    xcDebug("XLinSpeak: Internal symbol table unavailable.\n");
+    use_xplm_hook = true;
   }
 
   unsigned int i;
@@ -54,6 +60,16 @@ PLUGIN_API int XPluginStart(
     return 1;
   }
   xcDebug("XLinSpeak Speech OK, now hooks.\n");
+  if(use_xplm_hook){
+    xcDebug("XLinSpeak: Using XPLMSpeakString API hook.\n");
+    if(xplm_speak_hook_install((const void *)(uintptr_t)&XPLMSpeakString)){
+      xcDebug("XLinSpeak: XPLMSpeakString hook initialized.\n");
+    }else{
+      xcDebug("XLinSpeak: XPLMSpeakString hook unsuccessful.\n");
+    }
+    return 1;
+  }
+
   for(i = 0; i < sizeof(ptrs)/sizeof(ptrs[0]); ++i){
     if(ptrs[i].address == 0){
       continue;
@@ -72,6 +88,7 @@ PLUGIN_API int XPluginStart(
 
 PLUGIN_API void	XPluginStop(void)
 {
+  xplm_speak_hook_remove();
   speech_close();
 }
 
